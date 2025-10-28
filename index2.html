@@ -1,0 +1,407 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>별똥별 잡기 게임</title>
+    <style>
+        /* 도트 스타일을 위한 기본 설정 */
+        body {
+            font-family: 'Monospace', monospace; /* 도트 스타일을 위해 모노스페이스 선호 */
+            background-color: #1a0033; /* 깊은 밤하늘 */
+            color: #ffffff;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            margin: 0;
+            overflow: hidden; /* 별이 떨어지는 영역 외부 스크롤 방지 */
+            user-select: none;
+            cursor: default;
+        }
+
+        .game-container {
+            width: 90vw;
+            max-width: 600px;
+            height: 80vh;
+            max-height: 800px;
+            background-color: #0d001a; /* 컨테이너는 더 어둡게 */
+            border: 8px solid #a052ff; /* 픽셀 스타일의 테두리 */
+            border-radius: 4px;
+            box-shadow: 0 0 0 4px #4c0099, inset 0 0 10px rgba(255, 255, 255, 0.1);
+            position: relative;
+            padding: 16px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        /* UI 요소 스타일링 */
+        .header {
+            width: 100%;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+            padding: 8px 0;
+            border-bottom: 2px solid #a052ff;
+        }
+
+        .score-board, .timer-board {
+            font-size: 20px;
+            padding: 4px 8px;
+            background-color: #a052ff;
+            color: #ffffe0;
+            border: 2px solid #4c0099;
+            box-shadow: 2px 2px 0 #4c0099;
+        }
+
+        /* 버튼 스타일 (픽셀 아트 스타일) */
+        .pixel-button {
+            padding: 10px 20px;
+            font-size: 24px;
+            font-weight: bold;
+            color: #1a0033;
+            background-color: #ffc0cb; /* 핑크색 버튼 */
+            border: 4px solid #a052ff;
+            border-radius: 4px;
+            cursor: pointer;
+            box-shadow: 4px 4px 0 #4c0099;
+            transition: all 0.1s;
+        }
+
+        .pixel-button:hover {
+            background-color: #ffd7e0;
+        }
+
+        .pixel-button:active {
+            box-shadow: 0 0 0 #4c0099;
+            transform: translate(4px, 4px);
+        }
+
+        /* 게임 메시지 박스 */
+        .message-box {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            padding: 20px 40px;
+            background-color: #ffffe0;
+            color: #1a0033;
+            border: 4px solid #4c0099;
+            box-shadow: 8px 8px 0 #a052ff;
+            font-size: 30px;
+            text-align: center;
+            z-index: 100;
+            display: none;
+            white-space: pre-line; /* 줄바꿈 허용 */
+        }
+
+        /* 게임 영역 */
+        #gameArea {
+            width: 100%;
+            flex-grow: 1;
+            position: relative;
+            overflow: hidden;
+            /* 별똥별 영역 */
+        }
+
+        /* 별똥별 스타일 (하트 모양) */
+        .star {
+            position: absolute;
+            width: 30px; /* 별 크기 증가 */
+            height: 30px; /* 별 크기 증가 */
+            background-color: transparent; /* 하트 모양은 배경색이 투명 */
+            cursor: pointer;
+            z-index: 50;
+            transition: transform 0.1s ease-out; /* 클릭 시 약간의 애니메이션 */
+        }
+        
+        /* 실제 하트 모양을 만드는 CSS */
+        .star::before,
+        .star::after {
+            content: "";
+            position: absolute;
+            top: 0;
+            left: 50%;
+            width: 15px; /* 별 크기 증가에 따라 조절 */
+            height: 25px; /* 별 크기 증가에 따라 조절 */
+            background: #ff0000; /* 빨간색 하트 */
+            border-radius: 25px 25px 0 0;
+            transform: rotate(-45deg);
+            transform-origin: 0 100%;
+        }
+
+        .star::after {
+            left: 0;
+            transform: rotate(45deg);
+            transform-origin: 100% 100%;
+        }
+
+        .star:active {
+            transform: scale(1.2);
+        }
+
+        /* 소원 빌기 텍스트 애니메이션 */
+        .wish-text {
+            position: absolute;
+            color: #00ff00; /* 밝은 초록색 */
+            font-size: 18px;
+            font-weight: bold;
+            z-index: 200;
+            animation: riseAndFade 1s forwards;
+            pointer-events: none; /* 클릭 방해 방지 */
+            text-shadow: 2px 2px 0 #1a0033;
+        }
+
+        @keyframes riseAndFade {
+            0% { opacity: 1; transform: translateY(0); }
+            100% { opacity: 0; transform: translateY(-50px); }
+        }
+
+        /* 모바일 반응형 */
+        @media (max-width: 640px) {
+            .game-container {
+                width: 95vw;
+                height: 90vh;
+            }
+            .pixel-button {
+                font-size: 20px;
+            }
+            .score-board, .timer-board {
+                font-size: 16px;
+            }
+            .message-box {
+                font-size: 24px;
+            }
+            .star {
+                width: 25px; /* 모바일에서 별 크기 조정 */
+                height: 25px; /* 모바일에서 별 크기 조정 */
+            }
+            .star::before,
+            .star::after {
+                width: 12.5px; /* 모바일에서 하트 조각 크기 조정 */
+                height: 20.8px; /* 모바일에서 하트 조각 크기 조정 */
+                border-radius: 20.8px 20.8px 0 0;
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <div class="game-container">
+        <h1>별똥별 잡기</h1>
+
+        <div class="header">
+            <div class="score-board">점수: <span id="score">0</span></div>
+            <div class="timer-board">시간: <span id="timer">20</span>초</div>
+        </div>
+
+        <div id="gameArea">
+            <!-- 별똥별이 나타날 영역 --></div>
+
+        <button id="startButton" class="pixel-button">게임 시작</button>
+
+        <!-- 게임 종료 및 시작 메시지 --><div id="messageBox" class="message-box">
+            별똥별 잡기 게임!
+            <br><br>
+            <span id="finalScore"></span>
+            <br>
+            20초 동안 최대한 많은 별을 잡으세요!
+        </div>
+    </div>
+
+    <script>
+        // --- 게임 설정 및 변수 ---
+        const GAME_DURATION = 20; // 제한 시간 20초
+        const STAR_SPAWN_INTERVAL = 400; // 별 생성 간격 (밀리초) - 약간 늘려서 별 겹침 줄임
+        const STAR_SIZE = 30; // 별의 크기 (픽셀) - CSS와 일치해야 함
+        const STAR_FALL_SPEED_MIN = 1; // 픽셀/프레임 - 속도 더 느리게
+        const STAR_FALL_SPEED_MAX = 3; // 픽셀/프레임 - 속도 더 느리게
+        const WISH_MESSAGE_DURATION = 1000; // 소원 메시지 유지 시간 (밀리초)
+
+        let score = 0;
+        let timeLeft = GAME_DURATION;
+        let isGameActive = false;
+        let timerInterval = null;
+        let starSpawnInterval = null;
+        let starFallAnimationFrames = {}; // 별 애니메이션 ID를 저장할 객체
+
+        // DOM 요소
+        const scoreDisplay = document.getElementById('score');
+        const timerDisplay = document.getElementById('timer');
+        const startButton = document.getElementById('startButton');
+        const gameArea = document.getElementById('gameArea');
+        const messageBox = document.getElementById('messageBox');
+        const finalScoreDisplay = document.getElementById('finalScore');
+
+        // --- 함수: 게임 로직 ---
+
+        /**
+         * 게임을 시작합니다.
+         */
+        function startGame() {
+            if (isGameActive) return;
+
+            // 초기화
+            score = 0;
+            timeLeft = GAME_DURATION;
+            isGameActive = true;
+            scoreDisplay.textContent = score;
+            timerDisplay.textContent = timeLeft;
+            gameArea.innerHTML = ''; // 기존 별 제거
+            messageBox.style.display = 'none';
+            startButton.style.display = 'none';
+
+            // 타이머 시작
+            timerInterval = setInterval(updateTimer, 1000);
+
+            // 별 생성 시작
+            starSpawnInterval = setInterval(spawnStar, STAR_SPAWN_INTERVAL);
+        }
+
+        /**
+         * 타이머를 업데이트하고 시간이 0이 되면 게임을 종료합니다.
+         */
+        function updateTimer() {
+            timeLeft--;
+            timerDisplay.textContent = timeLeft;
+
+            if (timeLeft <= 0) {
+                endGame();
+            }
+        }
+
+        /**
+         * 게임을 종료하고 결과를 표시합니다.
+         */
+        function endGame() {
+            isGameActive = false;
+            clearInterval(timerInterval);
+            clearInterval(starSpawnInterval);
+
+            // 남아있는 별 애니메이션 모두 중지
+            for (const id in starFallAnimationFrames) {
+                cancelAnimationFrame(starFallAnimationFrames[id]);
+            }
+            starFallAnimationFrames = {};
+
+            // 최종 점수 표시
+            finalScoreDisplay.textContent = `최종 점수: ${score}점!`;
+            messageBox.textContent = `게임 종료!
+            \n최종 점수: ${score}점!
+            \n다음에 다시 소원을 빌어보세요!`;
+            messageBox.style.display = 'block';
+            startButton.textContent = '다시 시작';
+            startButton.style.display = 'block';
+        }
+
+        /**
+         * 별똥별 요소를 생성하고 떨어지는 애니메이션을 시작합니다.
+         */
+        function spawnStar() {
+            const star = document.createElement('div');
+            star.classList.add('star');
+            
+            // 랜덤 X 위치 설정 (게임 영역 내)
+            // 별 크기를 고려하여 gameArea.clientWidth - STAR_SIZE
+            const randomX = Math.random() * (gameArea.clientWidth - STAR_SIZE); 
+            star.style.left = `${randomX}px`;
+            star.style.top = `0px`; // 시작 위치는 상단
+
+            // 클릭 이벤트 리스너 추가
+            star.addEventListener('click', handleStarClick);
+
+            gameArea.appendChild(star);
+
+            let starY = 0;
+            const speed = Math.random() * (STAR_FALL_SPEED_MAX - STAR_FALL_SPEED_MIN) + STAR_FALL_SPEED_MIN;
+
+            // requestAnimationFrame을 사용하여 부드러운 애니메이션 구현
+            let lastTime = 0;
+            const animateFall = (timestamp) => {
+                if (!isGameActive) {
+                    // 게임이 종료되면 애니메이션 중지
+                    delete starFallAnimationFrames[star.id];
+                    return;
+                }
+
+                if (!lastTime) lastTime = timestamp;
+                const deltaTime = timestamp - lastTime;
+                lastTime = timestamp;
+
+                // 속도에 델타 타임을 적용하여 프레임 속도 변화에 덜 민감하게 조정
+                starY += speed * (deltaTime / 16.7); // 16.7ms는 대략 60fps
+
+                if (starY < gameArea.clientHeight) {
+                    star.style.top = `${starY}px`;
+                    starFallAnimationFrames[star.id] = requestAnimationFrame(animateFall);
+                } else {
+                    // 화면 밖으로 나가면 별 제거
+                    gameArea.removeChild(star);
+                    delete starFallAnimationFrames[star.id];
+                }
+            };
+
+            // 별 ID 부여 및 애니메이션 시작
+            star.id = 'star-' + Date.now() + Math.floor(Math.random() * 1000);
+            starFallAnimationFrames[star.id] = requestAnimationFrame(animateFall);
+        }
+
+        /**
+         * 별똥별 클릭을 처리하고 점수를 올립니다.
+         */
+        function handleStarClick(event) {
+            if (!isGameActive) return;
+
+            score++;
+            scoreDisplay.textContent = score;
+
+            const clickedStar = event.target;
+            
+            // 1. 별 제거 및 애니메이션 중지
+            cancelAnimationFrame(starFallAnimationFrames[clickedStar.id]);
+            delete starFallAnimationFrames[clickedStar.id];
+            gameArea.removeChild(clickedStar);
+
+            // 2. "Make a wish!" 텍스트 띄우기
+            const wishText = document.createElement('div');
+            wishText.classList.add('wish-text');
+            wishText.textContent = "소원을 빌어요!";
+            
+            // 클릭된 위치에서 텍스트 표시
+            const rect = clickedStar.getBoundingClientRect();
+            const areaRect = gameArea.getBoundingClientRect();
+            
+            // gameArea 기준으로 좌표 계산
+            wishText.style.left = `${rect.left - areaRect.left + clickedStar.clientWidth / 2}px`;
+            wishText.style.top = `${rect.top - areaRect.top}px`;
+            
+            gameArea.appendChild(wishText);
+
+            // 3. 일정 시간 후 텍스트 제거
+            setTimeout(() => {
+                if (gameArea.contains(wishText)) {
+                    gameArea.removeChild(wishText);
+                }
+            }, WISH_MESSAGE_DURATION);
+        }
+
+        // --- 이벤트 리스너 ---
+        startButton.addEventListener('click', startGame);
+
+        // --- 초기화 ---
+        function init() {
+            // 시작 메시지 표시
+            messageBox.textContent = `별똥별 잡기 게임!
+            \n20초 동안 최대한 많은 하트를 잡아
+            \n소원을 빌어보세요!`;
+            messageBox.style.display = 'block';
+            startButton.textContent = '게임 시작';
+            startButton.style.display = 'block';
+        }
+
+        window.onload = init;
+    </script>
+</body>
+</html>
